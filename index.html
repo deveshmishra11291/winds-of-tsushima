@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Winds of Tsushima — Open World Ride</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0d1318;
+      font-family: "Georgia", "Times New Roman", serif;
+      color: #e4ebf0;
+    }
+    canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+
+    #loader {
+      position: fixed; inset: 0; z-index: 20;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: radial-gradient(circle at center, #1b242e 0%, #090d12 100%);
+      transition: opacity 0.7s ease;
+    }
+    #loader.hidden { opacity: 0; pointer-events: none; }
+    #loader-title { font-size: 26px; letter-spacing: 0.28em; text-transform: uppercase; color: #f0f4f8; margin-bottom: 12px; }
+    #loader-status { font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; color: #c7b489; }
+    #loader-bar-wrap { width: 260px; height: 2px; background: rgba(255,255,255,0.14); margin-top: 14px; }
+    #loader-bar { height: 100%; width: 5%; background: #d6be86; transition: width 0.25s ease; }
+
+    #vignette {
+      pointer-events: none; position: fixed; inset: 0;
+      background: radial-gradient(circle at center, transparent 52%, rgba(5, 8, 12, 0.68) 100%);
+      z-index: 2;
+    }
+    .letterbox {
+      pointer-events: none; position: fixed; left: 0; width: 100%; height: 0;
+      background: #040608; transition: height 0.55s ease; z-index: 3;
+    }
+    #bar-top { top: 0; }
+    #bar-bottom { bottom: 0; }
+    body.cinematic #bar-top, body.cinematic #bar-bottom { height: 9.5vh; }
+
+    #hud-top-left {
+      position: fixed; top: 22px; left: 26px; z-index: 5; pointer-events: none;
+      text-shadow: 0 2px 12px rgba(0,0,0,0.9); max-width: 42vw;
+    }
+    #hud-title { font-size: 10px; letter-spacing: 0.32em; text-transform: uppercase; color: #b5c3cf; margin-bottom: 5px; }
+    #hud-target { font-size: 20px; letter-spacing: 0.06em; color: #f4f7fa; }
+    #hud-distance { font-size: 12px; color: #b9cbd7; letter-spacing: 0.14em; margin-top: 4px; }
+    #hud-progress { margin-top: 8px; font-size: 11px; letter-spacing: 0.18em; color: #d6be86; text-transform: uppercase; }
+
+    #hud-buttons {
+      position: fixed; top: 22px; right: 26px; z-index: 6;
+      display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 56vw;
+    }
+    .btn {
+      background: rgba(12, 17, 22, 0.72); border: 1px solid rgba(200, 214, 226, 0.28);
+      color: #dce5ec; padding: 7px 10px; border-radius: 2px;
+      font-family: inherit; font-size: 10px; letter-spacing: 0.13em; text-transform: uppercase;
+      cursor: pointer; transition: background 0.2s, border-color 0.2s; white-space: nowrap;
+    }
+    .btn:hover { background: rgba(34, 44, 54, 0.92); border-color: rgba(226, 200, 140, 0.72); color: #fff; }
+
+    #banner {
+      position: fixed; top: 18%; left: 50%; transform: translate(-50%, -10px);
+      z-index: 6; pointer-events: none; text-align: center;
+      opacity: 0; transition: opacity 0.9s ease, transform 0.9s ease;
+      text-shadow: 0 4px 20px rgba(0,0,0,0.95);
+    }
+    #banner.show { opacity: 1; transform: translate(-50%, 0); }
+    #banner-sub { font-size: 11px; letter-spacing: 0.36em; text-transform: uppercase; color: #d4bf8d; margin-bottom: 6px; }
+    #banner-main {
+      font-size: clamp(20px, 3vw, 32px); letter-spacing: 0.14em; color: #f4f7fa;
+      border-top: 1px solid rgba(225, 232, 240, 0.32); border-bottom: 1px solid rgba(225, 232, 240, 0.32);
+      padding: 8px 28px; background: linear-gradient(90deg, transparent, rgba(10,14,18,0.62), transparent); white-space: nowrap;
+    }
+
+    #hud-controls {
+      position: fixed; bottom: 20px; left: 26px; z-index: 5;
+      font-size: 11px; letter-spacing: 0.08em; color: rgba(222, 230, 238, 0.82);
+      line-height: 1.75; pointer-events: none; text-shadow: 0 1px 8px rgba(0,0,0,0.95); max-width: 72vw;
+    }
+    .key {
+      display: inline-block; padding: 1px 5px; margin-right: 3px;
+      border: 1px solid rgba(210,224,235,0.4); border-radius: 2px;
+      background: rgba(12, 17, 22, 0.68); color: #f0f5f9; font-size: 10px; font-family: monospace;
+    }
+
+    #wind-indicator {
+      position: fixed; bottom: 22px; right: 26px; z-index: 5; text-align: right; pointer-events: none;
+      font-size: 11px; letter-spacing: 0.14em; color: #b5c6d2; text-shadow: 0 2px 10px rgba(0,0,0,0.95);
+    }
+    #gait-label { font-size: 14px; color: #f0f4f8; margin-bottom: 3px; letter-spacing: 0.2em; text-transform: uppercase; }
+
+    #damage-flash {
+      pointer-events: none; position: fixed; inset: 0; z-index: 4; opacity: 0;
+      background: radial-gradient(circle at center, transparent 42%, rgba(168, 12, 16, 0.72) 100%);
+      transition: opacity 0.12s ease;
+    }
+
+    #boss-hud {
+      position: fixed; top: 76px; left: 50%; transform: translateX(-50%); z-index: 6;
+      width: min(480px, 84vw); text-align: center; pointer-events: none;
+      opacity: 0; transition: opacity 0.55s ease;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.95);
+    }
+    #boss-hud.show { opacity: 1; }
+    #boss-name { font-size: 16px; letter-spacing: 0.24em; text-transform: uppercase; color: #f4ead6; }
+    #boss-title { font-size: 10px; letter-spacing: 0.28em; text-transform: uppercase; color: #d19b58; margin-top: 2px; margin-bottom: 6px; }
+    #boss-hp-bg { width: 100%; height: 9px; background: rgba(12, 14, 16, 0.85); border: 1px solid rgba(212, 166, 84, 0.62); }
+    #boss-hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #7d0c10, #d42026); transition: width 0.14s ease; }
+
+    #player-hp-wrap {
+      position: fixed; bottom: 84px; left: 26px; z-index: 6; width: 210px; pointer-events: none;
+      opacity: 0; transition: opacity 0.45s ease;
+    }
+    #player-hp-wrap.show { opacity: 1; }
+    #player-hp-label { font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: #e2e8ed; margin-bottom: 4px; text-shadow: 0 1px 6px #000; }
+    #player-hp-bg { width: 100%; height: 7px; background: rgba(12, 14, 16, 0.82); border: 1px solid rgba(220, 232, 240, 0.42); }
+    #player-hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #d8d8d0, #f4f7f5); transition: width 0.12s ease; }
+
+    #retry-wrap {
+      position: fixed; inset: 0; z-index: 15; display: none; flex-direction: column;
+      align-items: center; justify-content: center; background: rgba(18, 4, 6, 0.56);
+    }
+    #retry-wrap.show { display: flex; }
+    #retry-title { font-size: 32px; letter-spacing: 0.28em; text-transform: uppercase; color: #f4d8d8; margin-bottom: 16px; text-shadow: 0 4px 20px #000; }
+    #btn-retry { padding: 10px 24px; font-size: 12px; border-color: rgba(230, 120, 110, 0.8); }
+
+    @media (max-width: 820px) {
+      #hud-top-left { top: 14px; left: 14px; max-width: 92vw; }
+      #hud-target { font-size: 15px; }
+      #hud-buttons { top: auto; bottom: 68px; right: 14px; left: 14px; max-width: none; justify-content: flex-start; }
+      .btn { font-size: 9px; padding: 5px 8px; }
+      #hud-controls { display: none; }
+      #wind-indicator { bottom: 14px; right: 14px; }
+      #player-hp-wrap { bottom: 138px; left: 14px; width: 170px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="loader">
+    <div id="loader-title">Winds of Tsushima</div>
+    <div id="loader-status">Summoning steed &amp; samurai…</div>
+    <div id="loader-bar-wrap"><div id="loader-bar"></div></div>
+  </div>
+
+  <div id="vignette"></div>
+  <div id="damage-flash"></div>
+  <div id="bar-top" class="letterbox"></div>
+  <div id="bar-bottom" class="letterbox"></div>
+
+  <div id="boss-hud">
+    <div id="boss-name">Khotun Khan</div>
+    <div id="boss-title">Warlord of the Crimson Dragon</div>
+    <div id="boss-hp-bg"><div id="boss-hp-fill"></div></div>
+  </div>
+
+  <div id="player-hp-wrap">
+    <div id="player-hp-label">Vitality</div>
+    <div id="player-hp-bg"><div id="player-hp-fill"></div></div>
+  </div>
+
+  <div id="retry-wrap">
+    <div id="retry-title">Fallen in Battle</div>
+    <button class="btn" id="btn-retry">Retry Duel [Enter]</button>
+  </div>
+
+  <div id="hud-top-left">
+    <div id="hud-title">Guiding Wind</div>
+    <div id="hud-target">Temple of the Crimson Dragon</div>
+    <div id="hud-distance">Level 1 Arena • 123 m</div>
+    <div id="hud-progress">Shrines Honored: 0 / 6</div>
+  </div>
+
+  <div id="hud-buttons">
+    <button class="btn" id="btn-sword">Draw Sword [Q]</button>
+    <button class="btn" id="btn-mount">Dismount [E]</button>
+    <button class="btn" id="btn-wind">Wind [V]</button>
+    <button class="btn" id="btn-weather">Weather: Storm [G]</button>
+    <button class="btn" id="btn-coat">Coat: Dark Bay [B]</button>
+    <button class="btn" id="btn-quality">Grass: High [L]</button>
+    <button class="btn" id="btn-cinema">Cinema [C]</button>
+    <button class="btn" id="btn-audio">Audio: Off [M]</button>
+  </div>
+
+  <div id="banner">
+    <div id="banner-sub">Sanctuary Discovered</div>
+    <div id="banner-main">Torii of the River Mist</div>
+  </div>
+
+  <div id="hud-controls">
+    <div><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> Move &nbsp;&bull;&nbsp; <span class="key">Shift</span> Sprint / Gallop &nbsp;&bull;&nbsp; <span class="key">E</span> Dismount / Mount / Whistle &nbsp;&bull;&nbsp; <span class="key">Q</span> Draw Sword</div>
+    <div><span class="key">F</span> / <span class="key">Space</span> 3-Hit Slash &nbsp;&bull;&nbsp; <span class="key">Z</span> / <span class="key">Right-Click</span> Parry &nbsp;&bull;&nbsp; <span class="key">X</span> Dodge &nbsp;&bull;&nbsp; <span class="key">V</span> Guiding Wind &nbsp;&bull;&nbsp; <span class="key">B</span> Coat</div>
+    <div><span class="key">G</span> Weather &nbsp;&bull;&nbsp; <span class="key">L</span> Grass &nbsp;&bull;&nbsp; <span class="key">Drag</span> Orbit &nbsp;&bull;&nbsp; <span class="key">Scroll</span> Zoom &nbsp;&bull;&nbsp; <span class="key">C</span> Cinema &nbsp;&bull;&nbsp; <span class="key">M</span> Audio &nbsp;&bull;&nbsp; <span class="key">R</span> Reset Camera</div>
+  </div>
+
+  <div id="wind-indicator">
+    <div id="gait-label">Standing</div>
+    <div id="weather-sub">Overcast Storm Valley</div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

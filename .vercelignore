@@ -1,0 +1,8 @@
+node_modules
+.git
+.DS_Store
+legacy_singlefile.html
+public/models/Scabbard.glb
+public/models/sword.glb
+public/bake/2ca75153f01b2ad6-3.bin
+public/bake/e8123c8667f75ffd-3.bin
