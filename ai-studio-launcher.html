@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Winds of Tsushima — Google AI Studio Launcher</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0d1318;
+      font-family: "Georgia", "Times New Roman", serif;
+      color: #f0f4f8;
+    }
+    iframe {
+      width: 100%; height: 100%; border: 0; display: block;
+    }
+    #open-bar {
+      position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+      z-index: 10; display: flex; gap: 10px; align-items: center;
+      padding: 6px 14px; border-radius: 3px;
+      background: rgba(12, 17, 22, 0.80); border: 1px solid rgba(214, 190, 134, 0.45);
+      font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase;
+    }
+    #open-bar a { color: #e6c678; text-decoration: none; }
+    #open-bar a:hover { text-decoration: underline; }
+    #hide-bar {
+      background: none; border: none; color: #9ab0bf; cursor: pointer;
+      font-size: 12px; padding: 0 4px;
+    }
+  </style>
+</head>
+<body>
+  <iframe
+    src="https://winds-of-tsushima.vercel.app/"
+    allow="autoplay; fullscreen; gamepad; pointer-lock"
+    allowfullscreen
+    title="Winds of Tsushima"
+  ></iframe>
+  <div id="open-bar">
+    <span>Winds of Tsushima</span>
+    <a href="https://winds-of-tsushima.vercel.app/" target="_blank" rel="noopener">Open Fullscreen ↗</a>
+    <button id="hide-bar" onclick="this.parentElement.remove()" title="Dismiss">✕</button>
+  </div>
+</body>
+</html>
